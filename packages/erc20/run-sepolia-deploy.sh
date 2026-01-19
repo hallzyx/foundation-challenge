@@ -55,11 +55,18 @@ if ! curl -s -X POST -H "Content-Type: application/json" \
 fi
 echo "Connected to Arbitrum Sepolia!"
 
+echo "Building and compiling the Stylus contract..."
+# Build the contract first
+cargo build --release --target wasm32-unknown-unknown
+
 echo "Deploying the Stylus contract using cargo stylus..."
-deploy_output=$(cargo stylus deploy -e "${SEPOLIA_RPC_URL}" --private-key "${PRIVATE_KEY}" --no-verify 2>&1) || true
+set +e  # Temporarily disable exit on error
+deploy_output=$(cargo stylus deploy -e "${SEPOLIA_RPC_URL}" --private-key "${PRIVATE_KEY}" --no-verify --max-fee-per-gas-gwei 1 2>&1)
+deploy_exit_code=$?
+set -e  # Re-enable exit on error
 
 # If cargo stylus failed, exit with helpful output
-if [[ $? -ne 0 ]]; then
+if [[ $deploy_exit_code -ne 0 ]]; then
     echo "Error: Contract deployment failed"
     echo "Deploy output: $deploy_output"
     exit 1

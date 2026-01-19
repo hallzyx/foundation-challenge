@@ -1,5 +1,6 @@
 export * from "./useAnimationConfig";
 export * from "./useContractLogs";
+export * from "./useContractTransactions";
 export * from "./useDeployedContractInfo";
 export * from "./useFetchBlocks";
 export * from "./useInitializeNativeCurrencyPrice";
@@ -12,5 +13,6 @@ export * from "./useScaffoldWatchContractEvent";
 export * from "./useScaffoldWriteContract";
 export * from "./useTargetNetwork";
 export * from "./useTransactor";
+export * from "./useTransactionRefresh";
 export * from "./useWatchBalance";
 export * from "./useSelectedNetwork";

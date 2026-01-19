@@ -1,0 +1,9 @@
+[workspace]
+# Stylus workspace configuration
+
+[workspace.networks.sepolia]
+endpoint = "https://sepolia-rollup.arbitrum.io/rpc"
+
+[workspace.networks.localhost]
+endpoint = "http://localhost:8547"
+

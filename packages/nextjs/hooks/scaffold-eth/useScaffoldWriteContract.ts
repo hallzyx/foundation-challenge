@@ -6,6 +6,7 @@ import { WriteContractErrorType, WriteContractReturnType } from "wagmi/actions";
 import { WriteContractVariables } from "wagmi/query";
 import { useSelectedNetwork } from "~~/hooks/scaffold-eth";
 import { useDeployedContractInfo, useTransactor } from "~~/hooks/scaffold-eth";
+import { useTransactionRefresh } from "~~/hooks/scaffold-eth/useTransactionRefresh";
 import { AllowedChainIds, notification } from "~~/utils/scaffold-eth";
 import {
   ContractAbi,
@@ -71,6 +72,7 @@ export function useScaffoldWriteContract<TContractName extends ContractName>(
   const { chain: accountChain } = useAccount();
   const writeTx = useTransactor();
   const [isMining, setIsMining] = useState(false);
+  const { triggerRefresh } = useTransactionRefresh();
 
   const wagmiContractWrite = useWriteContract(finalWriteContractParams);
 
@@ -122,6 +124,11 @@ export function useScaffoldWriteContract<TContractName extends ContractName>(
             | undefined,
         );
       const writeTxResult = await writeTx(makeWriteWithParams, { blockConfirmations, onBlockConfirmation });
+
+      // Trigger refresh of transaction history after successful write
+      if (writeTxResult) {
+        triggerRefresh();
+      }
 
       return writeTxResult;
     } catch (e: any) {

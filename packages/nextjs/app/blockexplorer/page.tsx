@@ -1,20 +1,46 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { NextPage } from "next";
 import {
+  ArrowPathIcon,
   ArrowTopRightOnSquareIcon,
+  ArrowsUpDownIcon,
   BugAntIcon,
   CheckCircleIcon,
   ClockIcon,
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
-import { useGlobalState } from "~~/services/store/store";
+import { useContractTransactions } from "~~/hooks/scaffold-eth";
+import { useDeployedContractInfo } from "~~/hooks/scaffold-eth";
 
 const BlockExplorer: NextPage = () => {
-  const txHistory = useGlobalState(s => s.txHistory);
-  const items = useMemo(() => txHistory, [txHistory]);
+  // Get the deployed contract address
+  const { data: deployedContractData } = useDeployedContractInfo("StylusERC20");
+  const contractAddress = deployedContractData?.address;
+
+  // Fetch transactions from blockchain
+  const { transactions, isLoading, refetch } = useContractTransactions(contractAddress || "0x");
+
+  // Sort order state (desc = newest first, asc = oldest first)
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await refetch();
+    setTimeout(() => setIsRefreshing(false), 500); // Brief delay for visual feedback
+  };
+
+  const items = useMemo(() => {
+    const sorted = [...transactions].sort((a, b) => {
+      const timeA = a.blockTimestamp || 0;
+      const timeB = b.blockTimestamp || 0;
+      return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
+    });
+    return sorted;
+  }, [transactions, sortOrder]);
 
   const EmptyState = () => (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
@@ -136,9 +162,26 @@ const BlockExplorer: NextPage = () => {
         <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-4">
           Transaction History
         </h1>
-        <p className="text-lg text-gray-600 dark:text-gray-300">
-          {items.length} transaction{items.length !== 1 ? "s" : ""} found
-        </p>
+        <div className="flex items-center justify-center gap-4">
+          <p className="text-lg text-gray-600 dark:text-gray-300">
+            {items.length} transaction{items.length !== 1 ? "s" : ""} found
+          </p>
+          <button
+            onClick={() => setSortOrder(prev => (prev === "desc" ? "asc" : "desc"))}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors font-medium text-sm"
+          >
+            <ArrowsUpDownIcon className="w-4 h-4" />
+            {sortOrder === "desc" ? "Más recientes" : "Más antiguos"}
+          </button>
+          <button
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-200 rounded-lg hover:bg-green-200 dark:hover:bg-green-800 transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <ArrowPathIcon className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
+            {isRefreshing ? "Actualizando..." : "Actualizar"}
+          </button>
+        </div>
       </div>
 
       {/* Transaction Table */}
@@ -147,11 +190,12 @@ const BlockExplorer: NextPage = () => {
           <table className="table w-full">
             <thead className="bg-gray-50 dark:bg-gray-700">
               <tr>
-                <th className="text-left py-4 px-6 font-semibold text-gray-900 dark:text-white">Operation</th>
+                <th className="text-left py-4 px-6 font-semibold text-gray-900 dark:text-white">Block</th>
                 <th className="text-left py-4 px-6 font-semibold text-gray-900 dark:text-white">Status</th>
                 <th className="text-left py-4 px-6 font-semibold text-gray-900 dark:text-white">Transaction Hash</th>
+                <th className="text-left py-4 px-6 font-semibold text-gray-900 dark:text-white">From</th>
+                <th className="text-left py-4 px-6 font-semibold text-gray-900 dark:text-white">Fecha</th>
                 <th className="text-left py-4 px-6 font-semibold text-gray-900 dark:text-white">Explorer</th>
-                <th className="text-left py-4 px-6 font-semibold text-gray-900 dark:text-white">Time</th>
               </tr>
             </thead>
             <tbody>
@@ -161,30 +205,53 @@ const BlockExplorer: NextPage = () => {
                   className={`hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${index % 2 === 0 ? "bg-white dark:bg-gray-800" : "bg-gray-50 dark:bg-gray-700"}`}
                 >
                   <td className="py-4 px-6">
-                    <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 capitalize">
-                      {tx.operation}
+                    <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                      Block {tx.blockNumber?.toString()}
                     </span>
                   </td>
                   <td className="py-4 px-6">
                     <span
                       className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
-                        tx.status === "pending"
-                          ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
-                          : tx.status === "success"
-                            ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                            : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                        tx.receipt?.status === "success"
+                          ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                          : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
                       }`}
                     >
-                      {tx.status}
+                      {tx.receipt?.status === "success" ? (
+                        <>
+                          <CheckCircleIcon className="w-4 h-4 mr-1" />
+                          Success
+                        </>
+                      ) : (
+                        <>
+                          <ExclamationTriangleIcon className="w-4 h-4 mr-1" />
+                          Failed
+                        </>
+                      )}
                     </span>
                   </td>
                   <td className="py-4 px-6">
-                    <code
-                      className="text-sm bg-gray-100 dark:bg-gray-600 px-2 py-1 rounded font-mono break-all"
-                      title={tx.message}
-                    >
-                      {tx.hash}
+                    <code className="text-sm bg-gray-100 dark:bg-gray-600 px-2 py-1 rounded font-mono" title={tx.hash}>
+                      {tx.hash.slice(0, 10)}...{tx.hash.slice(-8)}
                     </code>
+                  </td>
+                  <td className="py-4 px-6">
+                    <code className="text-sm bg-gray-100 dark:bg-gray-600 px-2 py-1 rounded font-mono">
+                      {tx.from.slice(0, 6)}...{tx.from.slice(-4)}
+                    </code>
+                  </td>
+                  <td className="py-4 px-6">
+                    <div className="flex items-center gap-2">
+                      <ClockIcon className="w-4 h-4 text-gray-400" />
+                      <span className="text-sm text-gray-600 dark:text-gray-300">
+                        {tx.blockTimestamp
+                          ? new Date(tx.blockTimestamp).toLocaleString("es-ES", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            })
+                          : "N/A"}
+                      </span>
+                    </div>
                   </td>
                   <td className="py-4 px-6">
                     <a
@@ -197,9 +264,6 @@ const BlockExplorer: NextPage = () => {
                       View on Arbiscan
                     </a>
                   </td>
-                  <td className="py-4 px-6 text-sm text-gray-600 dark:text-gray-300">
-                    {new Date(tx.timestamp).toLocaleString()}
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -209,8 +273,31 @@ const BlockExplorer: NextPage = () => {
     </div>
   );
 
+  const LoadingState = () => (
+    <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
+      <div className="mb-8">
+        <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full mb-6 shadow-lg animate-pulse">
+          <BugAntIcon className="w-10 h-10 text-white" />
+        </div>
+        <h1 className="text-5xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-4">
+          Block Explorer
+        </h1>
+        <div className="flex items-center justify-center gap-3">
+          <div className="w-3 h-3 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: "0ms" }}></div>
+          <div className="w-3 h-3 bg-purple-600 rounded-full animate-bounce" style={{ animationDelay: "150ms" }}></div>
+          <div className="w-3 h-3 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: "300ms" }}></div>
+        </div>
+        <p className="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto leading-relaxed mt-4">
+          Loading transactions from Arbitrum Sepolia...
+        </p>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="container mx-auto py-8 px-4">{items.length === 0 ? <EmptyState /> : <TransactionTable />}</div>
+    <div className="container mx-auto py-8 px-4">
+      {isLoading ? <LoadingState /> : items.length === 0 ? <EmptyState /> : <TransactionTable />}
+    </div>
   );
 };
 
